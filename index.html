@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0a0a1a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>みんなの都合 | グループスケジュール管理</title>
+  <meta name="description" content="大学の講義時間割をベースにした、グループ・班のスケジュール確認・管理アプリです。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+
+    <!-- ノイズテクスチャ -->
+    <div class="noise-overlay" aria-hidden="true"></div>
+
+    <!-- ユーザー選択モーダル（初回 / 要求時） -->
+    <div id="user-modal" class="modal-overlay" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-icon" aria-hidden="true">👤</div>
+        <h2 id="modal-title" class="modal-title">あなたは誰ですか？</h2>
+        <p class="modal-desc">スケジュールを入力するユーザーを選択してください</p>
+        <div id="modal-user-list" class="modal-user-list" role="listbox" aria-label="ユーザー一覧"></div>
+      </div>
+    </div>
+
+    <!-- ===== ヘッダー ===== -->
+    <header id="app-header" class="app-header">
+      <div class="header-row-1">
+        <div class="app-brand">
+          <span class="app-icon" aria-hidden="true">📅</span>
+          <h1 class="app-title">みんなの都合</h1>
+        </div>
+        <nav class="week-nav" aria-label="週選択">
+          <button id="btn-prev-week" class="week-nav-btn" aria-label="前の週へ">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+          </button>
+          <div class="week-display" id="week-display">
+            <span id="week-text">読み込み中...</span>
+          </div>
+          <button id="btn-next-week" class="week-nav-btn" aria-label="次の週へ">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
+        </nav>
+      </div>
+
+      <!-- フィルターチップ -->
+      <div class="chips-track-wrapper" role="group" aria-label="グループ・班フィルター">
+        <div id="filter-chips" class="chips-track">
+          <div class="chip-skeleton" aria-hidden="true"></div>
+          <div class="chip-skeleton" aria-hidden="true"></div>
+          <div class="chip-skeleton" aria-hidden="true"></div>
+          <div class="chip-skeleton" aria-hidden="true"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ===== メインコンテンツ ===== -->
+    <main id="main-content" class="main-content" role="main">
+
+      <!-- スケルトンスクリーン（ローディング中） -->
+      <section id="skeleton-container" class="skeleton-container" aria-label="読み込み中" aria-busy="true">
+        <div class="skeleton-day"></div>
+        <div class="skeleton-day"></div>
+        <div class="skeleton-day"></div>
+        <div class="skeleton-day"></div>
+        <div class="skeleton-day"></div>
+      </section>
+
+      <!-- 閲覧モード：縦スクロールアコーディオン -->
+      <section id="view-accordion" class="view-accordion" hidden aria-label="週間スケジュール">
+        <!-- 曜日ごとのアコーディオンアイテムはJSで注入 -->
+      </section>
+
+      <!-- 空状態 -->
+      <div id="empty-state" class="empty-state" hidden>
+        <div class="empty-icon" aria-hidden="true">📭</div>
+        <p class="empty-title">データがありません</p>
+        <p class="empty-desc">スケジュールデータが登録されていないか、<br>ネットワークエラーが発生しました。</p>
+      </div>
+
+    </main>
+
+    <!-- ===== ボトムナビゲーション ===== -->
+    <nav id="bottom-nav" class="bottom-nav" aria-label="メインナビゲーション">
+      <button id="nav-btn-view" class="nav-btn active" data-mode="view" aria-label="閲覧モード" aria-pressed="true">
+        <div class="nav-btn-inner">
+          <svg class="nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          <span class="nav-label">閲覧</span>
+        </div>
+      </button>
+      <div class="nav-divider" aria-hidden="true"></div>
+      <button id="nav-btn-edit" class="nav-btn" data-mode="edit" aria-label="入力モード" aria-pressed="false">
+        <div class="nav-btn-inner">
+          <svg class="nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+          </svg>
+          <span class="nav-label">入力</span>
+        </div>
+      </button>
+    </nav>
+
+    <!-- ===== ボトムシートオーバーレイ ===== -->
+    <div id="sheet-overlay" class="sheet-overlay" hidden aria-hidden="true"></div>
+
+    <!-- ===== 入力モード：ボトムシート ===== -->
+    <aside id="edit-sheet" class="bottom-sheet" aria-hidden="true" aria-label="スケジュール入力">
+
+      <!-- ドラッグハンドル -->
+      <div class="sheet-handle-area" id="sheet-handle" role="button" aria-label="シートを閉じる" tabindex="0">
+        <div class="sheet-handle"></div>
+      </div>
+
+      <!-- シートヘッダー -->
+      <div class="sheet-header">
+        <div class="sheet-title-row">
+          <h2 class="sheet-title">時間割を編集</h2>
+          <button id="sheet-close-btn" class="sheet-close-btn" aria-label="閉じる">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
+        <div class="sheet-user-row">
+          <label for="edit-user-select" class="sheet-user-label">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+            ユーザー
+          </label>
+          <select id="edit-user-select" class="sheet-user-select" aria-label="編集するユーザーを選択">
+            <option value="">選択してください</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 曜日タブ -->
+      <div id="sheet-day-tabs" class="sheet-day-tabs" role="tablist" aria-label="曜日選択">
+        <!-- JSで注入 -->
+      </div>
+
+      <!-- スロットグリッド（スクロール可） -->
+      <div id="sheet-slot-grid" class="sheet-slot-grid" role="tabpanel" aria-label="時限一覧">
+        <!-- JSで注入 -->
+      </div>
+
+      <!-- パレット（固定フッター） -->
+      <div class="sheet-palette" role="group" aria-label="ステータス選択">
+        <button id="palette-btn-free" class="palette-btn palette-free active" data-status="free" aria-label="空き（○）" aria-pressed="true">
+          <span class="palette-icon" aria-hidden="true">○</span>
+          <span class="palette-label">空き</span>
+        </button>
+        <button id="palette-btn-busy" class="palette-btn palette-busy" data-status="busy" aria-label="予定あり（✕）" aria-pressed="false">
+          <span class="palette-icon" aria-hidden="true">✕</span>
+          <span class="palette-label">予定あり</span>
+        </button>
+        <button id="palette-btn-maybe" class="palette-btn palette-maybe" data-status="maybe" aria-label="未定（？）" aria-pressed="false">
+          <span class="palette-icon" aria-hidden="true">？</span>
+          <span class="palette-label">未定</span>
+        </button>
+      </div>
+    </aside>
+
+  </div><!-- /#app -->
+
+  <!-- トースト通知 -->
+  <div id="toast" class="toast" role="alert" aria-live="polite" hidden></div>
+
+  <script src="api.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
